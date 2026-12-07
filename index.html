@@ -7,7 +7,11 @@
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <link rel="stylesheet" href="css/leaflet.css">
-        <link rel="stylesheet" href="css/qgis2web.css"><link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
         <style>
         html, body, #map {
             width: 100%;
@@ -23,6 +27,7 @@
         </div>
         <script src="js/qgis2web_expressions.js"></script>
         <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
         <script src="js/leaflet.rotatedMarker.js"></script>
         <script src="js/leaflet.pattern.js"></script>
         <script src="js/leaflet-hash.js"></script>
@@ -30,31 +35,106 @@
         <script src="js/rbush.min.js"></script>
         <script src="js/labelgun.min.js"></script>
         <script src="js/labels.js"></script>
-        <script src="data/EPCI28_1.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/EPCIEureetLoir_1.js"></script>
         <script src="data/CommunesEureetLoir_2.js"></script>
         <script src="data/PAT28_3.js"></script>
-        <script src="data/Tauxdechmage_4.js"></script>
-        <script src="data/Mdianeduniveaudevie_5.js"></script>
-        <script src="data/ZRR_6.js"></script>
-        <script src="data/ZonesblanchesdelaidealimentaireEureetLoir_7.js"></script>
-        <script src="data/CommunesavecaidealimentaireEureetLoir_8.js"></script>
-        <script src="data/SecoursCatholique28_9.js"></script>
-        <script src="data/SSVP28_10.js"></script>
-        <script src="data/RestosduCoeur28_11.js"></script>
-        <script src="data/SecoursPopulaire28_12.js"></script>
-        <script src="data/Associationspartenaires28_13.js"></script>
-        <script src="data/CCASpartenaires28_14.js"></script>
-        <script src="data/Epiceriessocialespartenaires28_15.js"></script>
-        <script src="data/BACentreValdeLoire_16.js"></script>
-        <script src="data/EureetLoir_17.js"></script>
-        <script src="data/RgionCentreValdeLoire_18.js"></script>
+        <script src="data/ZRR_4.js"></script>
+        <script src="data/ZonesblanchesdelaidealimentaireEureetLoir_5.js"></script>
+        <script src="data/CommunesavecaidealimentaireEureetLoir_6.js"></script>
+        <script src="data/SecoursCatholique_7.js"></script>
+        <script src="data/SSVP_8.js"></script>
+        <script src="data/RestosduCoeur_9.js"></script>
+        <script src="data/SecoursPopulaire_10.js"></script>
+        <script src="data/Associationspartenaires_11.js"></script>
+        <script src="data/CCASpartenaires_12.js"></script>
+        <script src="data/Epiceriessocialespartenaires_13.js"></script>
+        <script src="data/BACentreValdeLoire_14.js"></script>
+        <script src="data/EureetLoir_15.js"></script>
+        <script src="data/RgionCentreValdeLoire_16.js"></script>
         <script>
         var map = L.map('map', {
-            zoomControl:true, maxZoom:28, minZoom:1
-        }).fitBounds([[47.877506550094836,0.33716745614543053],[49.03185758293073,3.3007354830146203]]);
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[47.997011300937345,0.5251709019568237],[48.92062285168863,2.260229443430181]]);
         var hash = new L.Hash(map);
         map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
         var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        map.attributionControl.addAttribution('© Fédération Française des Banques Alimentaires 2026');
+        var title = new L.Control({'position':'topright'});
+        title.onAdd = function (map) {
+            this._div = L.DomUtil.create('div', 'info');
+            this.update();
+            return this._div;
+        };
+        title.update = function () {
+            this._div.innerHTML = '<h2>Le territoire d\'action de la Banque Alimentaire d\'Eure et Loir</h2>';
+        };
+        title.addTo(map);
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
         var bounds_group = new L.featureGroup([]);
         function setBounds() {
         }
@@ -71,23 +151,25 @@
         });
         layer_GoogleRoad_0;
         map.addLayer(layer_GoogleRoad_0);
-        function pop_EPCI28_1(feature, layer) {
+        function pop_EPCIEureetLoir_1(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">EPCI</th>\
-                        <td>' + (feature.properties['NOM_EPCI'] !== null ? autolinker.link(feature.properties['NOM_EPCI'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="NOM_EPCI" colspan="2"><strong>EPCI</strong><br />' + (feature.properties['NOM_EPCI'] !== null ? autolinker.link(String(feature.properties['NOM_EPCI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Type</th>\
-                        <td>' + (feature.properties['TYPE_EPCI'] !== null ? autolinker.link(feature.properties['TYPE_EPCI'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="TYPE_EPCI" colspan="2"><strong>Type</strong><br />' + (feature.properties['TYPE_EPCI'] !== null ? autolinker.link(String(feature.properties['TYPE_EPCI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_EPCI28_1_0() {
+        function style_EPCIEureetLoir_1_0() {
             return {
-                pane: 'pane_EPCI28_1',
+                pane: 'pane_EPCIEureetLoir_1',
                 opacity: 1,
                 color: 'rgba(131,29,119,1.0)',
                 dashArray: '',
@@ -98,27 +180,30 @@
                 interactive: true,
             }
         }
-        map.createPane('pane_EPCI28_1');
-        map.getPane('pane_EPCI28_1').style.zIndex = 401;
-        map.getPane('pane_EPCI28_1').style['mix-blend-mode'] = 'normal';
-        var layer_EPCI28_1 = new L.geoJson(json_EPCI28_1, {
+        map.createPane('pane_EPCIEureetLoir_1');
+        map.getPane('pane_EPCIEureetLoir_1').style.zIndex = 401;
+        map.getPane('pane_EPCIEureetLoir_1').style['mix-blend-mode'] = 'normal';
+        var layer_EPCIEureetLoir_1 = new L.geoJson(json_EPCIEureetLoir_1, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_EPCI28_1',
-            layerName: 'layer_EPCI28_1',
-            pane: 'pane_EPCI28_1',
-            onEachFeature: pop_EPCI28_1,
-            style: style_EPCI28_1_0,
+            dataVar: 'json_EPCIEureetLoir_1',
+            layerName: 'layer_EPCIEureetLoir_1',
+            pane: 'pane_EPCIEureetLoir_1',
+            onEachFeature: pop_EPCIEureetLoir_1,
+            style: style_EPCIEureetLoir_1_0,
         });
-        bounds_group.addLayer(layer_EPCI28_1);
+        bounds_group.addLayer(layer_EPCIEureetLoir_1);
         function pop_CommunesEureetLoir_2(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Commune</th>\
-                        <td>' + (feature.properties['libgeo'] !== null ? autolinker.link(feature.properties['libgeo'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="libgeo" colspan="2"><strong>Commune</strong><br />' + (feature.properties['libgeo'] !== null ? autolinker.link(String(feature.properties['libgeo']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
         function style_CommunesEureetLoir_2_0() {
@@ -153,43 +238,29 @@
         function pop_PAT28_3(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">EPCI</th>\
-                        <td>' + (feature.properties['NOM_EPCI'] !== null ? autolinker.link(feature.properties['NOM_EPCI'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Nom du PAT" colspan="2"><strong>Nom du PAT</strong><br />' + (feature.properties['Nom du PAT'] !== null ? autolinker.link(String(feature.properties['Nom du PAT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Type</th>\
-                        <td>' + (feature.properties['TYPE_EPCI'] !== null ? autolinker.link(feature.properties['TYPE_EPCI'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Porteur du" colspan="2"><strong>Porteur</strong><br />' + (feature.properties['Porteur du'] !== null ? autolinker.link(String(feature.properties['Porteur du']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Nom du PAT</th>\
-                        <td>' + (feature.properties['Nom du PAT'] !== null ? autolinker.link(feature.properties['Nom du PAT'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Adresse si" colspan="2"><strong>Adresse siège</strong><br />' + (feature.properties['Adresse si'] !== null ? autolinker.link(String(feature.properties['Adresse si']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Porteur</th>\
-                        <td>' + (feature.properties['Porteur du'] !== null ? autolinker.link(feature.properties['Porteur du'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Code Posta'] !== null ? autolinker.link(String(feature.properties['Code Posta']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse siège</th>\
-                        <td>' + (feature.properties['Adresse si'] !== null ? autolinker.link(feature.properties['Adresse si'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Ville'] !== null ? autolinker.link(String(feature.properties['Ville']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">CP</th>\
-                        <td>' + (feature.properties['Code Posta'] !== null ? autolinker.link(feature.properties['Code Posta'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['Ville'] !== null ? autolinker.link(feature.properties['Ville'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Année</th>\
-                        <td>' + (feature.properties['Année'] !== null ? autolinker.link(feature.properties['Année'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Infos</th>\
-                        <td>' + (feature.properties['Informatio'] !== null ? autolinker.link(feature.properties['Informatio'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Informatio" colspan="2"><strong>Infos</strong><br />' + (feature.properties['Informatio'] !== null ? autolinker.link(String(feature.properties['Informatio']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
         function style_PAT28_3_0(feature) {
@@ -254,232 +325,22 @@
             style: style_PAT28_3_0,
         });
         bounds_group.addLayer(layer_PAT28_3);
-        function pop_Tauxdechmage_4(feature, layer) {
+        function pop_ZRR_4(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Commune</th>\
-                        <td>' + (feature.properties['libgeo'] !== null ? autolinker.link(feature.properties['libgeo'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Taux de chômage  (en %)</th>\
-                        <td>' + (feature.properties['Taux de ch'] !== null ? autolinker.link(feature.properties['Taux de ch'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="libgeo" colspan="2"><strong>Commune</strong><br />' + (feature.properties['libgeo'] !== null ? autolinker.link(String(feature.properties['libgeo']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_Tauxdechmage_4_0(feature) {
-            if (feature.properties['Taux de ch'] >= 0.000000 && feature.properties['Taux de ch'] <= 7.600000 ) {
-                return {
-                pane: 'pane_Tauxdechmage_4',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(255,255,178,1.0)',
-                interactive: true,
-            }
-            }
-            if (feature.properties['Taux de ch'] >= 7.600000 && feature.properties['Taux de ch'] <= 9.700000 ) {
-                return {
-                pane: 'pane_Tauxdechmage_4',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(254,183,81,1.0)',
-                interactive: true,
-            }
-            }
-            if (feature.properties['Taux de ch'] >= 9.700000 && feature.properties['Taux de ch'] <= 12.400000 ) {
-                return {
-                pane: 'pane_Tauxdechmage_4',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(244,86,41,1.0)',
-                interactive: true,
-            }
-            }
-            if (feature.properties['Taux de ch'] >= 12.400000 && feature.properties['Taux de ch'] <= 40.600000 ) {
-                return {
-                pane: 'pane_Tauxdechmage_4',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(189,0,38,1.0)',
-                interactive: true,
-            }
-            }
-        }
-        map.createPane('pane_Tauxdechmage_4');
-        map.getPane('pane_Tauxdechmage_4').style.zIndex = 404;
-        map.getPane('pane_Tauxdechmage_4').style['mix-blend-mode'] = 'normal';
-        var layer_Tauxdechmage_4 = new L.geoJson(json_Tauxdechmage_4, {
-            attribution: '',
-            interactive: true,
-            dataVar: 'json_Tauxdechmage_4',
-            layerName: 'layer_Tauxdechmage_4',
-            pane: 'pane_Tauxdechmage_4',
-            onEachFeature: pop_Tauxdechmage_4,
-            style: style_Tauxdechmage_4_0,
-        });
-        bounds_group.addLayer(layer_Tauxdechmage_4);
-        function pop_Mdianeduniveaudevie_5(feature, layer) {
-            var popupContent = '<table>\
-                    <tr>\
-                        <th scope="row">Commune</th>\
-                        <td>' + (feature.properties['libgeo'] !== null ? autolinker.link(feature.properties['libgeo'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Taux de chômage (en %)</th>\
-                        <td>' + (feature.properties['Taux de ch'] !== null ? autolinker.link(feature.properties['Taux de ch'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">ZRR</th>\
-                        <td>' + (feature.properties['ZRR - Zone'] !== null ? autolinker.link(feature.properties['ZRR - Zone'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Population (foyers fiscaux) </th>\
-                        <td>' + (feature.properties['Nombre d_1'] !== null ? autolinker.link(feature.properties['Nombre d_1'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Médiane du niveu de vie (en €)</th>\
-                        <td>' + (feature.properties['Médiane d'] !== null ? autolinker.link(feature.properties['Médiane d'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
-        }
-
-        function style_Mdianeduniveaudevie_5_0(feature) {
-            if (feature.properties['Médiane d'] >= 15430.000000 && feature.properties['Médiane d'] <= 20648.000000 ) {
-                return {
-                pane: 'pane_Mdianeduniveaudevie_5',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(255,0,0,1.0)',
-                interactive: true,
-            }
-            }
-            if (feature.properties['Médiane d'] >= 20648.000000 && feature.properties['Médiane d'] <= 21780.000000 ) {
-                return {
-                pane: 'pane_Mdianeduniveaudevie_5',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(255,64,64,1.0)',
-                interactive: true,
-            }
-            }
-            if (feature.properties['Médiane d'] >= 21780.000000 && feature.properties['Médiane d'] <= 22864.000000 ) {
-                return {
-                pane: 'pane_Mdianeduniveaudevie_5',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(255,128,128,1.0)',
-                interactive: true,
-            }
-            }
-            if (feature.properties['Médiane d'] >= 22864.000000 && feature.properties['Médiane d'] <= 24144.000000 ) {
-                return {
-                pane: 'pane_Mdianeduniveaudevie_5',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(255,191,191,1.0)',
-                interactive: true,
-            }
-            }
-            if (feature.properties['Médiane d'] >= 24144.000000 && feature.properties['Médiane d'] <= 33440.000000 ) {
-                return {
-                pane: 'pane_Mdianeduniveaudevie_5',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(255,255,255,1.0)',
-                interactive: true,
-            }
-            }
-        }
-        map.createPane('pane_Mdianeduniveaudevie_5');
-        map.getPane('pane_Mdianeduniveaudevie_5').style.zIndex = 405;
-        map.getPane('pane_Mdianeduniveaudevie_5').style['mix-blend-mode'] = 'normal';
-        var layer_Mdianeduniveaudevie_5 = new L.geoJson(json_Mdianeduniveaudevie_5, {
-            attribution: '',
-            interactive: true,
-            dataVar: 'json_Mdianeduniveaudevie_5',
-            layerName: 'layer_Mdianeduniveaudevie_5',
-            pane: 'pane_Mdianeduniveaudevie_5',
-            onEachFeature: pop_Mdianeduniveaudevie_5,
-            style: style_Mdianeduniveaudevie_5_0,
-        });
-        bounds_group.addLayer(layer_Mdianeduniveaudevie_5);
-        function pop_ZRR_6(feature, layer) {
-            var popupContent = '<table>\
-                    <tr>\
-                        <th scope="row">Commune</th>\
-                        <td>' + (feature.properties['libgeo'] !== null ? autolinker.link(feature.properties['libgeo'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Taux de chômage (en %)</th>\
-                        <td>' + (feature.properties['Taux de ch'] !== null ? autolinker.link(feature.properties['Taux de ch'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">ZRR</th>\
-                        <td>' + (feature.properties['ZRR - Zone'] !== null ? autolinker.link(feature.properties['ZRR - Zone'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
-        }
-
-        function style_ZRR_6_0() {
+        function style_ZRR_4_0() {
             return {
-                pane: 'pane_ZRR_6',
+                pane: 'pane_ZRR_4',
                 opacity: 1,
                 color: 'rgba(35,35,35,1.0)',
                 dashArray: '',
@@ -492,31 +353,35 @@
                 interactive: true,
             }
         }
-        map.createPane('pane_ZRR_6');
-        map.getPane('pane_ZRR_6').style.zIndex = 406;
-        map.getPane('pane_ZRR_6').style['mix-blend-mode'] = 'normal';
-        var layer_ZRR_6 = new L.geoJson(json_ZRR_6, {
+        map.createPane('pane_ZRR_4');
+        map.getPane('pane_ZRR_4').style.zIndex = 404;
+        map.getPane('pane_ZRR_4').style['mix-blend-mode'] = 'normal';
+        var layer_ZRR_4 = new L.geoJson(json_ZRR_4, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_ZRR_6',
-            layerName: 'layer_ZRR_6',
-            pane: 'pane_ZRR_6',
-            onEachFeature: pop_ZRR_6,
-            style: style_ZRR_6_0,
+            dataVar: 'json_ZRR_4',
+            layerName: 'layer_ZRR_4',
+            pane: 'pane_ZRR_4',
+            onEachFeature: pop_ZRR_4,
+            style: style_ZRR_4_0,
         });
-        bounds_group.addLayer(layer_ZRR_6);
-        function pop_ZonesblanchesdelaidealimentaireEureetLoir_7(feature, layer) {
+        bounds_group.addLayer(layer_ZRR_4);
+        function pop_ZonesblanchesdelaidealimentaireEureetLoir_5(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <td colspan="2">' + (feature.properties['libgeo'] !== null ? autolinker.link(feature.properties['libgeo'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="libgeo" colspan="2"><strong>Commune</strong><br />' + (feature.properties['libgeo'] !== null ? autolinker.link(String(feature.properties['libgeo']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_ZonesblanchesdelaidealimentaireEureetLoir_7_0() {
+        function style_ZonesblanchesdelaidealimentaireEureetLoir_5_0() {
             return {
-                pane: 'pane_ZonesblanchesdelaidealimentaireEureetLoir_7',
+                pane: 'pane_ZonesblanchesdelaidealimentaireEureetLoir_5',
                 opacity: 1,
                 color: 'rgba(35,35,35,1.0)',
                 dashArray: '',
@@ -529,33 +394,36 @@
                 interactive: true,
             }
         }
-        map.createPane('pane_ZonesblanchesdelaidealimentaireEureetLoir_7');
-        map.getPane('pane_ZonesblanchesdelaidealimentaireEureetLoir_7').style.zIndex = 407;
-        map.getPane('pane_ZonesblanchesdelaidealimentaireEureetLoir_7').style['mix-blend-mode'] = 'normal';
-        var layer_ZonesblanchesdelaidealimentaireEureetLoir_7 = new L.geoJson(json_ZonesblanchesdelaidealimentaireEureetLoir_7, {
+        map.createPane('pane_ZonesblanchesdelaidealimentaireEureetLoir_5');
+        map.getPane('pane_ZonesblanchesdelaidealimentaireEureetLoir_5').style.zIndex = 405;
+        map.getPane('pane_ZonesblanchesdelaidealimentaireEureetLoir_5').style['mix-blend-mode'] = 'normal';
+        var layer_ZonesblanchesdelaidealimentaireEureetLoir_5 = new L.geoJson(json_ZonesblanchesdelaidealimentaireEureetLoir_5, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_ZonesblanchesdelaidealimentaireEureetLoir_7',
-            layerName: 'layer_ZonesblanchesdelaidealimentaireEureetLoir_7',
-            pane: 'pane_ZonesblanchesdelaidealimentaireEureetLoir_7',
-            onEachFeature: pop_ZonesblanchesdelaidealimentaireEureetLoir_7,
-            style: style_ZonesblanchesdelaidealimentaireEureetLoir_7_0,
+            dataVar: 'json_ZonesblanchesdelaidealimentaireEureetLoir_5',
+            layerName: 'layer_ZonesblanchesdelaidealimentaireEureetLoir_5',
+            pane: 'pane_ZonesblanchesdelaidealimentaireEureetLoir_5',
+            onEachFeature: pop_ZonesblanchesdelaidealimentaireEureetLoir_5,
+            style: style_ZonesblanchesdelaidealimentaireEureetLoir_5_0,
         });
-        bounds_group.addLayer(layer_ZonesblanchesdelaidealimentaireEureetLoir_7);
-        map.addLayer(layer_ZonesblanchesdelaidealimentaireEureetLoir_7);
-        function pop_CommunesavecaidealimentaireEureetLoir_8(feature, layer) {
+        bounds_group.addLayer(layer_ZonesblanchesdelaidealimentaireEureetLoir_5);
+        map.addLayer(layer_ZonesblanchesdelaidealimentaireEureetLoir_5);
+        function pop_CommunesavecaidealimentaireEureetLoir_6(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Commune</th>\
-                        <td>' + (feature.properties['libgeo'] !== null ? autolinker.link(feature.properties['libgeo'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="libgeo" colspan="2"><strong>Commune</strong><br />' + (feature.properties['libgeo'] !== null ? autolinker.link(String(feature.properties['libgeo']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_CommunesavecaidealimentaireEureetLoir_8_0() {
+        function style_CommunesavecaidealimentaireEureetLoir_6_0() {
             return {
-                pane: 'pane_CommunesavecaidealimentaireEureetLoir_8',
+                pane: 'pane_CommunesavecaidealimentaireEureetLoir_6',
                 opacity: 1,
                 color: 'rgba(35,35,35,1.0)',
                 dashArray: '',
@@ -568,293 +436,270 @@
                 interactive: true,
             }
         }
-        map.createPane('pane_CommunesavecaidealimentaireEureetLoir_8');
-        map.getPane('pane_CommunesavecaidealimentaireEureetLoir_8').style.zIndex = 408;
-        map.getPane('pane_CommunesavecaidealimentaireEureetLoir_8').style['mix-blend-mode'] = 'normal';
-        var layer_CommunesavecaidealimentaireEureetLoir_8 = new L.geoJson(json_CommunesavecaidealimentaireEureetLoir_8, {
+        map.createPane('pane_CommunesavecaidealimentaireEureetLoir_6');
+        map.getPane('pane_CommunesavecaidealimentaireEureetLoir_6').style.zIndex = 406;
+        map.getPane('pane_CommunesavecaidealimentaireEureetLoir_6').style['mix-blend-mode'] = 'normal';
+        var layer_CommunesavecaidealimentaireEureetLoir_6 = new L.geoJson(json_CommunesavecaidealimentaireEureetLoir_6, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_CommunesavecaidealimentaireEureetLoir_8',
-            layerName: 'layer_CommunesavecaidealimentaireEureetLoir_8',
-            pane: 'pane_CommunesavecaidealimentaireEureetLoir_8',
-            onEachFeature: pop_CommunesavecaidealimentaireEureetLoir_8,
-            style: style_CommunesavecaidealimentaireEureetLoir_8_0,
+            dataVar: 'json_CommunesavecaidealimentaireEureetLoir_6',
+            layerName: 'layer_CommunesavecaidealimentaireEureetLoir_6',
+            pane: 'pane_CommunesavecaidealimentaireEureetLoir_6',
+            onEachFeature: pop_CommunesavecaidealimentaireEureetLoir_6,
+            style: style_CommunesavecaidealimentaireEureetLoir_6_0,
         });
-        bounds_group.addLayer(layer_CommunesavecaidealimentaireEureetLoir_8);
-        map.addLayer(layer_CommunesavecaidealimentaireEureetLoir_8);
-        function pop_SecoursCatholique28_9(feature, layer) {
+        bounds_group.addLayer(layer_CommunesavecaidealimentaireEureetLoir_6);
+        map.addLayer(layer_CommunesavecaidealimentaireEureetLoir_6);
+        function pop_SecoursCatholique_7(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Réseau</th>\
-                        <td>' + (feature.properties['Réseau'] !== null ? autolinker.link(feature.properties['Réseau'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Réseau" colspan="2"><strong>Réseau</strong><br />' + (feature.properties['Réseau'] !== null ? autolinker.link(String(feature.properties['Réseau']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse</th>\
-                        <td>' + (feature.properties['Adresse'] !== null ? autolinker.link(feature.properties['Adresse'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Adresse" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['Adresse'] !== null ? autolinker.link(String(feature.properties['Adresse']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['Ville'] !== null ? autolinker.link(feature.properties['Ville'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Ville" colspan="2"><strong>Ville</strong><br />' + (feature.properties['Ville'] !== null ? autolinker.link(String(feature.properties['Ville']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">CP</th>\
-                        <td>' + (feature.properties['Code Posta'] !== null ? autolinker.link(feature.properties['Code Posta'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Code Posta'] !== null ? autolinker.link(String(feature.properties['Code Posta']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Tel</th>\
-                        <td>' + (feature.properties['Téléphon'] !== null ? autolinker.link(feature.properties['Téléphon'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Site</th>\
-                        <td>' + (feature.properties['Site'] !== null ? autolinker.link(feature.properties['Site'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Site" colspan="2"><strong>Site</strong><br />' + (feature.properties['Site'] !== null ? autolinker.link(String(feature.properties['Site']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_SecoursCatholique28_9_0() {
+        function style_SecoursCatholique_7_0() {
             return {
-                pane: 'pane_SecoursCatholique28_9',
+                pane: 'pane_SecoursCatholique_7',
         rotationAngle: 0.0,
         rotationOrigin: 'center center',
         icon: L.icon({
-            iconUrl: 'markers/Secours Catholique (rond).svg',
-            iconSize: [15.959999999999999, 15.959999999999999]
+            iconUrl: 'markers/SecoursCatholique_7.svg',
+            iconSize: [18.240000000000002, 18.240000000000002]
         }),
                 interactive: true,
             }
         }
-        map.createPane('pane_SecoursCatholique28_9');
-        map.getPane('pane_SecoursCatholique28_9').style.zIndex = 409;
-        map.getPane('pane_SecoursCatholique28_9').style['mix-blend-mode'] = 'normal';
-        var layer_SecoursCatholique28_9 = new L.geoJson(json_SecoursCatholique28_9, {
+        map.createPane('pane_SecoursCatholique_7');
+        map.getPane('pane_SecoursCatholique_7').style.zIndex = 407;
+        map.getPane('pane_SecoursCatholique_7').style['mix-blend-mode'] = 'normal';
+        var layer_SecoursCatholique_7 = new L.geoJson(json_SecoursCatholique_7, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_SecoursCatholique28_9',
-            layerName: 'layer_SecoursCatholique28_9',
-            pane: 'pane_SecoursCatholique28_9',
-            onEachFeature: pop_SecoursCatholique28_9,
+            dataVar: 'json_SecoursCatholique_7',
+            layerName: 'layer_SecoursCatholique_7',
+            pane: 'pane_SecoursCatholique_7',
+            onEachFeature: pop_SecoursCatholique_7,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.marker(latlng, style_SecoursCatholique28_9_0(feature));
+                return L.marker(latlng, style_SecoursCatholique_7_0(feature));
             },
         });
-        bounds_group.addLayer(layer_SecoursCatholique28_9);
-        map.addLayer(layer_SecoursCatholique28_9);
-        function pop_SSVP28_10(feature, layer) {
+        bounds_group.addLayer(layer_SecoursCatholique_7);
+        map.addLayer(layer_SecoursCatholique_7);
+        function pop_SSVP_8(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Nom</th>\
-                        <td>' + (feature.properties['Nom'] !== null ? autolinker.link(feature.properties['Nom'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Nom" colspan="2"><strong>Nom</strong><br />' + (feature.properties['Nom'] !== null ? autolinker.link(String(feature.properties['Nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse</th>\
-                        <td>' + (feature.properties['Adresse'] !== null ? autolinker.link(feature.properties['Adresse'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Adresse" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['Adresse'] !== null ? autolinker.link(String(feature.properties['Adresse']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['Ville'] !== null ? autolinker.link(feature.properties['Ville'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Ville'] !== null ? autolinker.link(String(feature.properties['Ville']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">CP</th>\
-                        <td>' + (feature.properties['Code Posta'] !== null ? autolinker.link(feature.properties['Code Posta'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Tel</th>\
-                        <td>' + (feature.properties['Tel'] !== null ? autolinker.link(feature.properties['Tel'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Code Posta'] !== null ? autolinker.link(String(feature.properties['Code Posta']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_SSVP28_10_0() {
+        function style_SSVP_8_0() {
             return {
-                pane: 'pane_SSVP28_10',
+                pane: 'pane_SSVP_8',
         rotationAngle: 0.0,
         rotationOrigin: 'center center',
         icon: L.icon({
-            iconUrl: 'markers/SSVP (sfb).svg',
-            iconSize: [15.2, 15.2]
+            iconUrl: 'markers/SSVP_8.svg',
+            iconSize: [20.520000000000003, 20.520000000000003]
         }),
                 interactive: true,
             }
         }
-        map.createPane('pane_SSVP28_10');
-        map.getPane('pane_SSVP28_10').style.zIndex = 410;
-        map.getPane('pane_SSVP28_10').style['mix-blend-mode'] = 'normal';
-        var layer_SSVP28_10 = new L.geoJson(json_SSVP28_10, {
+        map.createPane('pane_SSVP_8');
+        map.getPane('pane_SSVP_8').style.zIndex = 408;
+        map.getPane('pane_SSVP_8').style['mix-blend-mode'] = 'normal';
+        var layer_SSVP_8 = new L.geoJson(json_SSVP_8, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_SSVP28_10',
-            layerName: 'layer_SSVP28_10',
-            pane: 'pane_SSVP28_10',
-            onEachFeature: pop_SSVP28_10,
+            dataVar: 'json_SSVP_8',
+            layerName: 'layer_SSVP_8',
+            pane: 'pane_SSVP_8',
+            onEachFeature: pop_SSVP_8,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.marker(latlng, style_SSVP28_10_0(feature));
+                return L.marker(latlng, style_SSVP_8_0(feature));
             },
         });
-        bounds_group.addLayer(layer_SSVP28_10);
-        map.addLayer(layer_SSVP28_10);
-        function pop_RestosduCoeur28_11(feature, layer) {
+        bounds_group.addLayer(layer_SSVP_8);
+        map.addLayer(layer_SSVP_8);
+        function pop_RestosduCoeur_9(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Réseau</th>\
-                        <td>' + (feature.properties['Réseau'] !== null ? autolinker.link(feature.properties['Réseau'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Réseau" colspan="2"><strong>Réseau</strong><br />' + (feature.properties['Réseau'] !== null ? autolinker.link(String(feature.properties['Réseau']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse</th>\
-                        <td>' + (feature.properties['Adresse'] !== null ? autolinker.link(feature.properties['Adresse'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Adresse" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['Adresse'] !== null ? autolinker.link(String(feature.properties['Adresse']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['Ville'] !== null ? autolinker.link(feature.properties['Ville'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Ville'] !== null ? autolinker.link(String(feature.properties['Ville']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">CP</th>\
-                        <td>' + (feature.properties['Code Posta'] !== null ? autolinker.link(feature.properties['Code Posta'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Code Posta'] !== null ? autolinker.link(String(feature.properties['Code Posta']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Tel</th>\
-                        <td>' + (feature.properties['Téléphon'] !== null ? autolinker.link(feature.properties['Téléphon'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Site</th>\
-                        <td>' + (feature.properties['Site'] !== null ? autolinker.link(feature.properties['Site'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Site" colspan="2"><strong>Site</strong><br />' + (feature.properties['Site'] !== null ? autolinker.link(String(feature.properties['Site']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_RestosduCoeur28_11_0() {
+        function style_RestosduCoeur_9_0() {
             return {
-                pane: 'pane_RestosduCoeur28_11',
+                pane: 'pane_RestosduCoeur_9',
         rotationAngle: 0.0,
         rotationOrigin: 'center center',
         icon: L.icon({
-            iconUrl: 'markers/RDC (fond blanc).svg',
-            iconSize: [19.0, 19.0]
+            iconUrl: 'markers/RestosduCoeur_9.svg',
+            iconSize: [21.279999999999998, 21.279999999999998]
         }),
                 interactive: true,
             }
         }
-        map.createPane('pane_RestosduCoeur28_11');
-        map.getPane('pane_RestosduCoeur28_11').style.zIndex = 411;
-        map.getPane('pane_RestosduCoeur28_11').style['mix-blend-mode'] = 'normal';
-        var layer_RestosduCoeur28_11 = new L.geoJson(json_RestosduCoeur28_11, {
+        map.createPane('pane_RestosduCoeur_9');
+        map.getPane('pane_RestosduCoeur_9').style.zIndex = 409;
+        map.getPane('pane_RestosduCoeur_9').style['mix-blend-mode'] = 'normal';
+        var layer_RestosduCoeur_9 = new L.geoJson(json_RestosduCoeur_9, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_RestosduCoeur28_11',
-            layerName: 'layer_RestosduCoeur28_11',
-            pane: 'pane_RestosduCoeur28_11',
-            onEachFeature: pop_RestosduCoeur28_11,
+            dataVar: 'json_RestosduCoeur_9',
+            layerName: 'layer_RestosduCoeur_9',
+            pane: 'pane_RestosduCoeur_9',
+            onEachFeature: pop_RestosduCoeur_9,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.marker(latlng, style_RestosduCoeur28_11_0(feature));
+                return L.marker(latlng, style_RestosduCoeur_9_0(feature));
             },
         });
-        bounds_group.addLayer(layer_RestosduCoeur28_11);
-        map.addLayer(layer_RestosduCoeur28_11);
-        function pop_SecoursPopulaire28_12(feature, layer) {
+        bounds_group.addLayer(layer_RestosduCoeur_9);
+        map.addLayer(layer_RestosduCoeur_9);
+        function pop_SecoursPopulaire_10(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Nom</th>\
-                        <td>' + (feature.properties['Nom'] !== null ? autolinker.link(feature.properties['Nom'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Nom" colspan="2"><strong>Nom</strong><br />' + (feature.properties['Nom'] !== null ? autolinker.link(String(feature.properties['Nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse</th>\
-                        <td>' + (feature.properties['Adresse'] !== null ? autolinker.link(feature.properties['Adresse'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Adresse" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['Adresse'] !== null ? autolinker.link(String(feature.properties['Adresse']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['Ville'] !== null ? autolinker.link(feature.properties['Ville'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Ville'] !== null ? autolinker.link(String(feature.properties['Ville']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">CP</th>\
-                        <td>' + (feature.properties['Code Posta'] !== null ? autolinker.link(feature.properties['Code Posta'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Code Posta'] !== null ? autolinker.link(String(feature.properties['Code Posta']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Tel</th>\
-                        <td>' + (feature.properties['Tel'] !== null ? autolinker.link(feature.properties['Tel'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Site</th>\
-                        <td>' + (feature.properties['Site'] !== null ? autolinker.link(feature.properties['Site'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Site" colspan="2"><strong>Site</strong><br />' + (feature.properties['Site'] !== null ? autolinker.link(String(feature.properties['Site']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_SecoursPopulaire28_12_0() {
+        function style_SecoursPopulaire_10_0() {
             return {
-                pane: 'pane_SecoursPopulaire28_12',
+                pane: 'pane_SecoursPopulaire_10',
         rotationAngle: 0.0,
         rotationOrigin: 'center center',
         icon: L.icon({
-            iconUrl: 'markers/Secours Populaire Français.svg',
-            iconSize: [16.72, 16.72]
+            iconUrl: 'markers/SecoursPopulaire_10.svg',
+            iconSize: [20.52, 20.52]
         }),
                 interactive: true,
             }
         }
-        map.createPane('pane_SecoursPopulaire28_12');
-        map.getPane('pane_SecoursPopulaire28_12').style.zIndex = 412;
-        map.getPane('pane_SecoursPopulaire28_12').style['mix-blend-mode'] = 'normal';
-        var layer_SecoursPopulaire28_12 = new L.geoJson(json_SecoursPopulaire28_12, {
+        map.createPane('pane_SecoursPopulaire_10');
+        map.getPane('pane_SecoursPopulaire_10').style.zIndex = 410;
+        map.getPane('pane_SecoursPopulaire_10').style['mix-blend-mode'] = 'normal';
+        var layer_SecoursPopulaire_10 = new L.geoJson(json_SecoursPopulaire_10, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_SecoursPopulaire28_12',
-            layerName: 'layer_SecoursPopulaire28_12',
-            pane: 'pane_SecoursPopulaire28_12',
-            onEachFeature: pop_SecoursPopulaire28_12,
+            dataVar: 'json_SecoursPopulaire_10',
+            layerName: 'layer_SecoursPopulaire_10',
+            pane: 'pane_SecoursPopulaire_10',
+            onEachFeature: pop_SecoursPopulaire_10,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.marker(latlng, style_SecoursPopulaire28_12_0(feature));
+                return L.marker(latlng, style_SecoursPopulaire_10_0(feature));
             },
         });
-        bounds_group.addLayer(layer_SecoursPopulaire28_12);
-        map.addLayer(layer_SecoursPopulaire28_12);
-        function pop_Associationspartenaires28_13(feature, layer) {
+        bounds_group.addLayer(layer_SecoursPopulaire_10);
+        map.addLayer(layer_SecoursPopulaire_10);
+        function pop_Associationspartenaires_11(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Association </th>\
-                        <td>' + (feature.properties['NOM ASSOCI'] !== null ? autolinker.link(feature.properties['NOM ASSOCI'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="NOM ASSOCI" colspan="2"><strong>Association </strong><br />' + (feature.properties['NOM ASSOCI'] !== null ? autolinker.link(String(feature.properties['NOM ASSOCI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse</th>\
-                        <td>' + (feature.properties['ADRESSE  D'] !== null ? autolinker.link(feature.properties['ADRESSE  D'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="ADRESSE  D" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['ADRESSE  D'] !== null ? autolinker.link(String(feature.properties['ADRESSE  D']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['VILLE'] !== null ? autolinker.link(feature.properties['VILLE'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['VILLE'] !== null ? autolinker.link(String(feature.properties['VILLE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Tel</th>\
-                        <td>' + (feature.properties['TELEPHONE'] !== null ? autolinker.link(feature.properties['TELEPHONE'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Site</th>\
-                        <td>' + (feature.properties['SITE'] !== null ? autolinker.link(feature.properties['SITE'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="SITE" colspan="2"><strong>Site</strong><br />' + (feature.properties['SITE'] !== null ? autolinker.link(String(feature.properties['SITE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_Associationspartenaires28_13_0() {
+        function style_Associationspartenaires_11_0() {
             return {
-                pane: 'pane_Associationspartenaires28_13',
+                pane: 'pane_Associationspartenaires_11',
                 radius: 4.0,
                 opacity: 1,
                 color: 'rgba(255,127,0,1.0)',
@@ -868,55 +713,51 @@
                 interactive: true,
             }
         }
-        map.createPane('pane_Associationspartenaires28_13');
-        map.getPane('pane_Associationspartenaires28_13').style.zIndex = 413;
-        map.getPane('pane_Associationspartenaires28_13').style['mix-blend-mode'] = 'normal';
-        var layer_Associationspartenaires28_13 = new L.geoJson(json_Associationspartenaires28_13, {
+        map.createPane('pane_Associationspartenaires_11');
+        map.getPane('pane_Associationspartenaires_11').style.zIndex = 411;
+        map.getPane('pane_Associationspartenaires_11').style['mix-blend-mode'] = 'normal';
+        var layer_Associationspartenaires_11 = new L.geoJson(json_Associationspartenaires_11, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_Associationspartenaires28_13',
-            layerName: 'layer_Associationspartenaires28_13',
-            pane: 'pane_Associationspartenaires28_13',
-            onEachFeature: pop_Associationspartenaires28_13,
+            dataVar: 'json_Associationspartenaires_11',
+            layerName: 'layer_Associationspartenaires_11',
+            pane: 'pane_Associationspartenaires_11',
+            onEachFeature: pop_Associationspartenaires_11,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.circleMarker(latlng, style_Associationspartenaires28_13_0(feature));
+                return L.circleMarker(latlng, style_Associationspartenaires_11_0(feature));
             },
         });
-        bounds_group.addLayer(layer_Associationspartenaires28_13);
-        map.addLayer(layer_Associationspartenaires28_13);
-        function pop_CCASpartenaires28_14(feature, layer) {
+        bounds_group.addLayer(layer_Associationspartenaires_11);
+        map.addLayer(layer_Associationspartenaires_11);
+        function pop_CCASpartenaires_12(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Association </th>\
-                        <td>' + (feature.properties['NOM ASSOCI'] !== null ? autolinker.link(feature.properties['NOM ASSOCI'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="NOM ASSOCI" colspan="2"><strong>Association </strong><br />' + (feature.properties['NOM ASSOCI'] !== null ? autolinker.link(String(feature.properties['NOM ASSOCI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse</th>\
-                        <td>' + (feature.properties['ADRESSE  D'] !== null ? autolinker.link(feature.properties['ADRESSE  D'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="ADRESSE  D" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['ADRESSE  D'] !== null ? autolinker.link(String(feature.properties['ADRESSE  D']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['VILLE'] !== null ? autolinker.link(feature.properties['VILLE'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['VILLE'] !== null ? autolinker.link(String(feature.properties['VILLE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Tel</th>\
-                        <td>' + (feature.properties['TELEPHONE'] !== null ? autolinker.link(feature.properties['TELEPHONE'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Site</th>\
-                        <td>' + (feature.properties['SITE'] !== null ? autolinker.link(feature.properties['SITE'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="SITE" colspan="2"><strong>Site</strong><br />' + (feature.properties['SITE'] !== null ? autolinker.link(String(feature.properties['SITE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_CCASpartenaires28_14_0() {
+        function style_CCASpartenaires_12_0() {
             return {
-                pane: 'pane_CCASpartenaires28_14',
+                pane: 'pane_CCASpartenaires_12',
                 radius: 4.0,
                 opacity: 1,
                 color: 'rgba(252,124,4,1.0)',
@@ -930,55 +771,51 @@
                 interactive: true,
             }
         }
-        map.createPane('pane_CCASpartenaires28_14');
-        map.getPane('pane_CCASpartenaires28_14').style.zIndex = 414;
-        map.getPane('pane_CCASpartenaires28_14').style['mix-blend-mode'] = 'normal';
-        var layer_CCASpartenaires28_14 = new L.geoJson(json_CCASpartenaires28_14, {
+        map.createPane('pane_CCASpartenaires_12');
+        map.getPane('pane_CCASpartenaires_12').style.zIndex = 412;
+        map.getPane('pane_CCASpartenaires_12').style['mix-blend-mode'] = 'normal';
+        var layer_CCASpartenaires_12 = new L.geoJson(json_CCASpartenaires_12, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_CCASpartenaires28_14',
-            layerName: 'layer_CCASpartenaires28_14',
-            pane: 'pane_CCASpartenaires28_14',
-            onEachFeature: pop_CCASpartenaires28_14,
+            dataVar: 'json_CCASpartenaires_12',
+            layerName: 'layer_CCASpartenaires_12',
+            pane: 'pane_CCASpartenaires_12',
+            onEachFeature: pop_CCASpartenaires_12,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.circleMarker(latlng, style_CCASpartenaires28_14_0(feature));
+                return L.circleMarker(latlng, style_CCASpartenaires_12_0(feature));
             },
         });
-        bounds_group.addLayer(layer_CCASpartenaires28_14);
-        map.addLayer(layer_CCASpartenaires28_14);
-        function pop_Epiceriessocialespartenaires28_15(feature, layer) {
+        bounds_group.addLayer(layer_CCASpartenaires_12);
+        map.addLayer(layer_CCASpartenaires_12);
+        function pop_Epiceriessocialespartenaires_13(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Association </th>\
-                        <td>' + (feature.properties['NOM ASSOCI'] !== null ? autolinker.link(feature.properties['NOM ASSOCI'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="NOM ASSOCI" colspan="2"><strong>Association </strong><br />' + (feature.properties['NOM ASSOCI'] !== null ? autolinker.link(String(feature.properties['NOM ASSOCI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Adresse</th>\
-                        <td>' + (feature.properties['ADRESSE  D'] !== null ? autolinker.link(feature.properties['ADRESSE  D'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="ADRESSE  D" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['ADRESSE  D'] !== null ? autolinker.link(String(feature.properties['ADRESSE  D']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Ville</th>\
-                        <td>' + (feature.properties['VILLE'] !== null ? autolinker.link(feature.properties['VILLE'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['VILLE'] !== null ? autolinker.link(String(feature.properties['VILLE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Tel</th>\
-                        <td>' + (feature.properties['TELEPHONE'] !== null ? autolinker.link(feature.properties['TELEPHONE'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Site</th>\
-                        <td>' + (feature.properties['SITE'] !== null ? autolinker.link(feature.properties['SITE'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="SITE" colspan="2"><strong>Site</strong><br />' + (feature.properties['SITE'] !== null ? autolinker.link(String(feature.properties['SITE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_Epiceriessocialespartenaires28_15_0() {
+        function style_Epiceriessocialespartenaires_13_0() {
             return {
-                pane: 'pane_Epiceriessocialespartenaires28_15',
+                pane: 'pane_Epiceriessocialespartenaires_13',
                 radius: 4.0,
                 opacity: 1,
                 color: 'rgba(227,26,28,1.0)',
@@ -992,99 +829,102 @@
                 interactive: true,
             }
         }
-        map.createPane('pane_Epiceriessocialespartenaires28_15');
-        map.getPane('pane_Epiceriessocialespartenaires28_15').style.zIndex = 415;
-        map.getPane('pane_Epiceriessocialespartenaires28_15').style['mix-blend-mode'] = 'normal';
-        var layer_Epiceriessocialespartenaires28_15 = new L.geoJson(json_Epiceriessocialespartenaires28_15, {
+        map.createPane('pane_Epiceriessocialespartenaires_13');
+        map.getPane('pane_Epiceriessocialespartenaires_13').style.zIndex = 413;
+        map.getPane('pane_Epiceriessocialespartenaires_13').style['mix-blend-mode'] = 'normal';
+        var layer_Epiceriessocialespartenaires_13 = new L.geoJson(json_Epiceriessocialespartenaires_13, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_Epiceriessocialespartenaires28_15',
-            layerName: 'layer_Epiceriessocialespartenaires28_15',
-            pane: 'pane_Epiceriessocialespartenaires28_15',
-            onEachFeature: pop_Epiceriessocialespartenaires28_15,
+            dataVar: 'json_Epiceriessocialespartenaires_13',
+            layerName: 'layer_Epiceriessocialespartenaires_13',
+            pane: 'pane_Epiceriessocialespartenaires_13',
+            onEachFeature: pop_Epiceriessocialespartenaires_13,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.circleMarker(latlng, style_Epiceriessocialespartenaires28_15_0(feature));
+                return L.circleMarker(latlng, style_Epiceriessocialespartenaires_13_0(feature));
             },
         });
-        bounds_group.addLayer(layer_Epiceriessocialespartenaires28_15);
-        map.addLayer(layer_Epiceriessocialespartenaires28_15);
-        function pop_BACentreValdeLoire_16(feature, layer) {
+        bounds_group.addLayer(layer_Epiceriessocialespartenaires_13);
+        map.addLayer(layer_Epiceriessocialespartenaires_13);
+        function pop_BACentreValdeLoire_14(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <td colspan="2"><strong>Nom</strong><br />' + (feature.properties['Nom'] !== null ? autolinker.link(feature.properties['Nom'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Nom" colspan="2"><strong>Nom</strong><br />' + (feature.properties['Nom'] !== null ? autolinker.link(String(feature.properties['Nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <td colspan="2"><strong>Adresse</strong><br />' + (feature.properties['Adresse'] !== null ? autolinker.link(feature.properties['Adresse'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Adresse" colspan="2"><strong>Adresse</strong><br />' + (feature.properties['Adresse'] !== null ? autolinker.link(String(feature.properties['Adresse']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <td colspan="2">' + (feature.properties['Ville'] !== null ? autolinker.link(feature.properties['Ville'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['Ville'] !== null ? autolinker.link(String(feature.properties['Ville']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <td colspan="2">' + (feature.properties['CP'] !== null ? autolinker.link(feature.properties['CP'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['CP'] !== null ? autolinker.link(String(feature.properties['CP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <td colspan="2"><strong>Tel</strong><br />' + (feature.properties['Tel'] !== null ? autolinker.link(feature.properties['Tel'].toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2"><strong>Site</strong><br />' + (feature.properties['Site'] !== null ? autolinker.link(feature.properties['Site'].toLocaleString()) : '') + '</td>\
+                        <td class="visible-with-data" id="Site" colspan="2"><strong>Site</strong><br />' + (feature.properties['Site'] !== null ? autolinker.link(String(feature.properties['Site']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_BACentreValdeLoire_16_0() {
+        function style_BACentreValdeLoire_14_0() {
             return {
-                pane: 'pane_BACentreValdeLoire_16',
+                pane: 'pane_BACentreValdeLoire_14',
         rotationAngle: 0.0,
         rotationOrigin: 'center center',
         icon: L.icon({
-            iconUrl: 'markers/BA (entrepôt).svg',
+            iconUrl: 'markers/BACentreValdeLoire_14.svg',
             iconSize: [22.799999999999997, 22.799999999999997]
         }),
                 interactive: true,
             }
         }
-        map.createPane('pane_BACentreValdeLoire_16');
-        map.getPane('pane_BACentreValdeLoire_16').style.zIndex = 416;
-        map.getPane('pane_BACentreValdeLoire_16').style['mix-blend-mode'] = 'normal';
-        var layer_BACentreValdeLoire_16 = new L.geoJson(json_BACentreValdeLoire_16, {
+        map.createPane('pane_BACentreValdeLoire_14');
+        map.getPane('pane_BACentreValdeLoire_14').style.zIndex = 414;
+        map.getPane('pane_BACentreValdeLoire_14').style['mix-blend-mode'] = 'normal';
+        var layer_BACentreValdeLoire_14 = new L.geoJson(json_BACentreValdeLoire_14, {
             attribution: '',
             interactive: true,
-            dataVar: 'json_BACentreValdeLoire_16',
-            layerName: 'layer_BACentreValdeLoire_16',
-            pane: 'pane_BACentreValdeLoire_16',
-            onEachFeature: pop_BACentreValdeLoire_16,
+            dataVar: 'json_BACentreValdeLoire_14',
+            layerName: 'layer_BACentreValdeLoire_14',
+            pane: 'pane_BACentreValdeLoire_14',
+            onEachFeature: pop_BACentreValdeLoire_14,
             pointToLayer: function (feature, latlng) {
                 var context = {
                     feature: feature,
                     variables: {}
                 };
-                return L.marker(latlng, style_BACentreValdeLoire_16_0(feature));
+                return L.marker(latlng, style_BACentreValdeLoire_14_0(feature));
             },
         });
-        bounds_group.addLayer(layer_BACentreValdeLoire_16);
-        map.addLayer(layer_BACentreValdeLoire_16);
-        function pop_EureetLoir_17(feature, layer) {
+        bounds_group.addLayer(layer_BACentreValdeLoire_14);
+        map.addLayer(layer_BACentreValdeLoire_14);
+        function pop_EureetLoir_15(feature, layer) {
             var popupContent = '<table>\
                     <tr>\
-                        <th scope="row">Code</th>\
-                        <td>' + (feature.properties['dep'] !== null ? autolinker.link(feature.properties['dep'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['dep'] !== null ? autolinker.link(String(feature.properties['dep']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                     <tr>\
-                        <th scope="row">Département </th>\
-                        <td>' + (feature.properties['libgeo'] !== null ? autolinker.link(feature.properties['libgeo'].toLocaleString()) : '') + '</td>\
+                        <td colspan="2">' + (feature.properties['libgeo'] !== null ? autolinker.link(String(feature.properties['libgeo']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
                     </tr>\
                 </table>';
-            layer.bindPopup(popupContent, {maxHeight: 400});
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
         }
 
-        function style_EureetLoir_17_0() {
+        function style_EureetLoir_15_0() {
             return {
-                pane: 'pane_EureetLoir_17',
+                pane: 'pane_EureetLoir_15',
                 opacity: 1,
                 color: 'rgba(33,76,111,1.0)',
                 dashArray: '',
@@ -1095,26 +935,26 @@
                 interactive: false,
             }
         }
-        map.createPane('pane_EureetLoir_17');
-        map.getPane('pane_EureetLoir_17').style.zIndex = 417;
-        map.getPane('pane_EureetLoir_17').style['mix-blend-mode'] = 'normal';
-        var layer_EureetLoir_17 = new L.geoJson(json_EureetLoir_17, {
+        map.createPane('pane_EureetLoir_15');
+        map.getPane('pane_EureetLoir_15').style.zIndex = 415;
+        map.getPane('pane_EureetLoir_15').style['mix-blend-mode'] = 'normal';
+        var layer_EureetLoir_15 = new L.geoJson(json_EureetLoir_15, {
             attribution: '',
             interactive: false,
-            dataVar: 'json_EureetLoir_17',
-            layerName: 'layer_EureetLoir_17',
-            pane: 'pane_EureetLoir_17',
-            onEachFeature: pop_EureetLoir_17,
-            style: style_EureetLoir_17_0,
+            dataVar: 'json_EureetLoir_15',
+            layerName: 'layer_EureetLoir_15',
+            pane: 'pane_EureetLoir_15',
+            onEachFeature: pop_EureetLoir_15,
+            style: style_EureetLoir_15_0,
         });
-        bounds_group.addLayer(layer_EureetLoir_17);
-        map.addLayer(layer_EureetLoir_17);
-        function pop_RgionCentreValdeLoire_18(feature, layer) {
+        bounds_group.addLayer(layer_EureetLoir_15);
+        map.addLayer(layer_EureetLoir_15);
+        function pop_RgionCentreValdeLoire_16(feature, layer) {
         }
 
-        function style_RgionCentreValdeLoire_18_0() {
+        function style_RgionCentreValdeLoire_16_0() {
             return {
-                pane: 'pane_RgionCentreValdeLoire_18',
+                pane: 'pane_RgionCentreValdeLoire_16',
                 opacity: 1,
                 color: 'rgba(228,26,28,1.0)',
                 dashArray: '',
@@ -1122,36 +962,165 @@
                 lineJoin: 'bevel',
                 weight: 4.0,
                 fillOpacity: 0,
-                interactive: false,
+                interactive: true,
             }
         }
-        map.createPane('pane_RgionCentreValdeLoire_18');
-        map.getPane('pane_RgionCentreValdeLoire_18').style.zIndex = 418;
-        map.getPane('pane_RgionCentreValdeLoire_18').style['mix-blend-mode'] = 'normal';
-        var layer_RgionCentreValdeLoire_18 = new L.geoJson(json_RgionCentreValdeLoire_18, {
+        map.createPane('pane_RgionCentreValdeLoire_16');
+        map.getPane('pane_RgionCentreValdeLoire_16').style.zIndex = 416;
+        map.getPane('pane_RgionCentreValdeLoire_16').style['mix-blend-mode'] = 'normal';
+        var layer_RgionCentreValdeLoire_16 = new L.geoJson(json_RgionCentreValdeLoire_16, {
             attribution: '',
-            interactive: false,
-            dataVar: 'json_RgionCentreValdeLoire_18',
-            layerName: 'layer_RgionCentreValdeLoire_18',
-            pane: 'pane_RgionCentreValdeLoire_18',
-            onEachFeature: pop_RgionCentreValdeLoire_18,
-            style: style_RgionCentreValdeLoire_18_0,
+            interactive: true,
+            dataVar: 'json_RgionCentreValdeLoire_16',
+            layerName: 'layer_RgionCentreValdeLoire_16',
+            pane: 'pane_RgionCentreValdeLoire_16',
+            onEachFeature: pop_RgionCentreValdeLoire_16,
+            style: style_RgionCentreValdeLoire_16_0,
         });
-        bounds_group.addLayer(layer_RgionCentreValdeLoire_18);
-        map.addLayer(layer_RgionCentreValdeLoire_18);
-            var title = new L.Control();
-            title.onAdd = function (map) {
-                this._div = L.DomUtil.create('div', 'info');
-                this.update();
-                return this._div;
-            };
-            title.update = function () {
-                this._div.innerHTML = '<h2>Le territoire d\'action de la Banque Alimentaire d\'Eure et Loir</h2>';
-            };
-            title.addTo(map);
-        var baseMaps = {};
-        L.control.layers(baseMaps,{'<img src="legend/RgionCentreValdeLoire_18.png" /> Région Centre Val de Loire': layer_RgionCentreValdeLoire_18,'<img src="legend/EureetLoir_17.png" /> Eure et Loir': layer_EureetLoir_17,'<img src="legend/BACentreValdeLoire_16.png" /> BA (Centre Val de Loire)': layer_BACentreValdeLoire_16,'<img src="legend/Epiceriessocialespartenaires28_15.png" /> Epiceries sociales partenaires (28)': layer_Epiceriessocialespartenaires28_15,'<img src="legend/CCASpartenaires28_14.png" /> CCAS partenaires (28)': layer_CCASpartenaires28_14,'<img src="legend/Associationspartenaires28_13.png" /> Associations partenaires (28)': layer_Associationspartenaires28_13,'<img src="legend/SecoursPopulaire28_12.png" /> Secours Populaire (28)': layer_SecoursPopulaire28_12,'<img src="legend/RestosduCoeur28_11.png" /> Restos du Coeur (28)': layer_RestosduCoeur28_11,'<img src="legend/SSVP28_10.png" /> SSVP (28)': layer_SSVP28_10,'<img src="legend/SecoursCatholique28_9.png" /> Secours Catholique (28)': layer_SecoursCatholique28_9,'<img src="legend/CommunesavecaidealimentaireEureetLoir_8.png" /> Communes avec aide alimentaire (Eure et Loir)': layer_CommunesavecaidealimentaireEureetLoir_8,'<img src="legend/ZonesblanchesdelaidealimentaireEureetLoir_7.png" /> Zones blanches de l\'aide alimentaire (Eure et Loir)': layer_ZonesblanchesdelaidealimentaireEureetLoir_7,'<img src="legend/ZRR_6.png" /> ZRR ': layer_ZRR_6,'Médiane du niveau de vie <br /><table><tr><td style="text-align: center;"><img src="legend/Mdianeduniveaudevie_5_15430206480.png" /></td><td>15430 - 20648</td></tr><tr><td style="text-align: center;"><img src="legend/Mdianeduniveaudevie_5_20648217801.png" /></td><td>20648 - 21780</td></tr><tr><td style="text-align: center;"><img src="legend/Mdianeduniveaudevie_5_21780228642.png" /></td><td>21780 - 22864</td></tr><tr><td style="text-align: center;"><img src="legend/Mdianeduniveaudevie_5_22864241443.png" /></td><td>22864 - 24144</td></tr><tr><td style="text-align: center;"><img src="legend/Mdianeduniveaudevie_5_24144334404.png" /></td><td>24144 - 33440</td></tr></table>': layer_Mdianeduniveaudevie_5,'Taux de chômage <br /><table><tr><td style="text-align: center;"><img src="legend/Tauxdechmage_4_0760.png" /></td><td>0 - 7,6</td></tr><tr><td style="text-align: center;"><img src="legend/Tauxdechmage_4_76971.png" /></td><td>7,6 - 9,7</td></tr><tr><td style="text-align: center;"><img src="legend/Tauxdechmage_4_971242.png" /></td><td>9,7 - 12,4</td></tr><tr><td style="text-align: center;"><img src="legend/Tauxdechmage_4_1244063.png" /></td><td>12,4 - 40,6</td></tr></table>': layer_Tauxdechmage_4,'PAT 28<br /><table><tr><td style="text-align: center;"><img src="legend/PAT28_3_ChartresMétropole0.png" /></td><td>Chartres Métropole</td></tr><tr><td style="text-align: center;"><img src="legend/PAT28_3_CommunautésdAgglomérationdupaysdeDreux1.png" /></td><td>Communautés d\'Agglomération du pays de Dreux</td></tr><tr><td style="text-align: center;"><img src="legend/PAT28_3_CommunautésdecommunesCoeurdeBeauce2.png" /></td><td>Communautés de communes Coeur de Beauce</td></tr></table>': layer_PAT28_3,'<img src="legend/CommunesEureetLoir_2.png" /> Communes (Eure et Loir)': layer_CommunesEureetLoir_2,'<img src="legend/EPCI28_1.png" /> EPCI 28': layer_EPCI28_1,"Google Road": layer_GoogleRoad_0,},{collapsed:false}).addTo(map);
+        bounds_group.addLayer(layer_RgionCentreValdeLoire_16);
+        map.addLayer(layer_RgionCentreValdeLoire_16);
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["France BAN"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+            // resultsHandler: myHandler,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        // Create a variable to store the geoJSON data
+        var x = null;
+        // Create a variable to store the marker
+        var marker = null;
+        // Add an event listener to the Photon control to create a marker from the returned geoJSON data
+        var z = null;
+        photonControl.on('selected', function(e) {
+            console.log(photonControl.search.resultsContainer);
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            console.log(e);
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        // Create the new button element
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+
+        // Insert the button at the beginning of the search control
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+        var overlaysTree = [
+            {label: '<img src="legend/RgionCentreValdeLoire_16.png" /> Région Centre Val de Loire', layer: layer_RgionCentreValdeLoire_16},
+            {label: '<img src="legend/EureetLoir_15.png" /> Eure et Loir', layer: layer_EureetLoir_15},
+            {label: '<img src="legend/BACentreValdeLoire_14.png" /> BA (Centre Val de Loire)', layer: layer_BACentreValdeLoire_14},
+            {label: '<img src="legend/Epiceriessocialespartenaires_13.png" /> Epiceries sociales partenaires ', layer: layer_Epiceriessocialespartenaires_13},
+            {label: '<img src="legend/CCASpartenaires_12.png" /> CCAS partenaires ', layer: layer_CCASpartenaires_12},
+            {label: '<img src="legend/Associationspartenaires_11.png" /> Associations partenaires', layer: layer_Associationspartenaires_11},
+            {label: '<img src="legend/SecoursPopulaire_10.png" /> Secours Populaire ', layer: layer_SecoursPopulaire_10},
+            {label: '<img src="legend/RestosduCoeur_9.png" /> Restos du Coeur ', layer: layer_RestosduCoeur_9},
+            {label: '<img src="legend/SSVP_8.png" /> SSVP', layer: layer_SSVP_8},
+            {label: '<img src="legend/SecoursCatholique_7.png" /> Secours Catholique', layer: layer_SecoursCatholique_7},
+            {label: '<img src="legend/CommunesavecaidealimentaireEureetLoir_6.png" /> Communes avec aide alimentaire (Eure et Loir)', layer: layer_CommunesavecaidealimentaireEureetLoir_6},
+            {label: '<img src="legend/ZonesblanchesdelaidealimentaireEureetLoir_5.png" /> Zones blanches de l\'aide alimentaire (Eure et Loir)', layer: layer_ZonesblanchesdelaidealimentaireEureetLoir_5},
+            {label: '<img src="legend/ZRR_4.png" /> ZRR ', layer: layer_ZRR_4},
+            {label: 'PAT 28<br /><table><tr><td style="text-align: center;"><img src="legend/PAT28_3_ChartresMétropole0.png" /></td><td>Chartres Métropole</td></tr><tr><td style="text-align: center;"><img src="legend/PAT28_3_CommunautésdAgglomérationdupaysdeDreux1.png" /></td><td>Communautés d\'Agglomération du pays de Dreux</td></tr><tr><td style="text-align: center;"><img src="legend/PAT28_3_CommunautésdecommunesCoeurdeBeauce2.png" /></td><td>Communautés de communes Coeur de Beauce</td></tr></table>', layer: layer_PAT28_3},
+            {label: '<img src="legend/CommunesEureetLoir_2.png" /> Communes (Eure et Loir)', layer: layer_CommunesEureetLoir_2},
+            {label: '<img src="legend/EPCIEureetLoir_1.png" /> EPCI (Eure et Loir) ', layer: layer_EPCIEureetLoir_1},
+            {label: "Google Road", layer: layer_GoogleRoad_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: false, 
+        });
+        lay.addTo(map);
+		document.addEventListener("DOMContentLoaded", function() {
+            // set new Layers List height which considers toggle icon
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            // toggle Collapsed/Expanded and apply new Layers List height
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight()
+            });	
+			// apply new Layers List height if toggle layerstree
+			if (controlLayersElement) {
+				controlLayersElement.addEventListener('click', function(event) {
+					var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+					if (toggleLayerHeaderPointer) {
+						newLayersListHeight();
+					}
+				});
+			}
+            // Collapsed/Expanded at Start to apply new height
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            // Collapsed touch/small screen
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+            }  
+        });       
         setBounds();
-        </script>
+        map.addControl(new L.Control.Search({
+            layer: layer_CommunesEureetLoir_2,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'libgeo'}));
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+        </script>        
     </body>
 </html>
